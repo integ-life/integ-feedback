@@ -45,15 +45,33 @@ await IntegFeedback.open({ item: 'Merge 2048', lang: 'zh', theme: 'dark', onOpen
 | `path` | 代替网页地址里的路径。地址或标题里有短链后缀、作品编号、人名这类内容时，`path` 和 `item` 都要写成固定的词 |
 | `version` | 站点版本；不写就读 `/build-version.json` |
 
-现成的例子：
+## 哪些站接了（2026-12-23）
 
-| 网站 | 按钮在哪里 | 代码 |
-|---|---|---|
-| tools | 顶栏；工具下方另有一处 | integ-tools `src/feedback.ts` |
-| games | 首页和游戏顶栏、暂停面板、部分结算处 | integ-games `src/feedback.ts` |
-| 36 个 toy | 「更多」菜单 | 各仓库 `src/feedback.ts`、`MorePanel.tsx`（共用骨架，由 `_tools/sync.sh` 同步） |
-| 用 `<integ-family-bar>` 的站（lab、snake、story） | 顶栏 | `feedback-bar.js` 的 `addFeedback(bar, { lang, item })`，可以直接拷走 |
-| 用 React `FamilyBar` 的站（chess、lang） | 顶栏 | `FeedbackAction.tsx`，传给 `actions` |
+| 网站 | 按钮在哪里 | 代码 | 上线方式 |
+|---|---|---|---|
+| tools | 顶栏；工具下方另有一处 | flyfy1/integ-tools `src/feedback.ts` | push 后 Actions 自动 |
+| games | 首页和游戏顶栏、暂停面板、部分结算处 | flyfy1/integ-games `src/feedback.ts` | push 后 Actions 自动 |
+| 36 个 toy（名单在下面） | 「更多」菜单最下面 | 各仓库 `src/feedback.ts`、`src/components/MorePanel.tsx`，由 toys-tools 的 `sync.sh` 同步 | push 后 Actions 自动 |
+| lab | 顶栏 | integ-life/integ-lab `feedback-bar.js` | push 后 Actions 自动 |
+| snake | 菜单页顶栏（对局中没有） | integ-life/snake-arena `web/feedback-bar.js` | 交叉编译后换 Pi 上的二进制 |
+| story | 顶栏 | integ-life/integ-story `web/feedback-bar.js` | `scripts/deploy.sh` |
+| fitness | 首页、画廊、作品页顶栏（游玩画面没有） | flyfy1/fitness-pair `apps/arcade/src/feedback-bar.js` | `apps/arcade/deploy/pi/deploy.py` |
+| chess | 每页顶栏 | integ-life/chess `frontend/src/FeedbackAction.tsx` | `cd frontend && npm run deploy` |
+| lang | 每页顶栏（静态阅读页没有） | integ-life/lingulet `frontend/src/app/FeedbackAction.tsx`、`openFeedback.ts` | `scripts/release-frontend.sh` |
+| 3d | 页头右侧 | integ-life/3d-integ-life `web/js/feedback.js` | 交叉编译后换 Pi 上的二进制 |
+
+toy：smash、charge、void、pop、knock、purr、squish、scratch、peel、twirl、yoink、silk、crunch、pour、scoop、boom、zip、stamp、chop、skip、pan、roll、clack、snip、stack、sweep、hop、fog、fan、split、thread、knot、sneak、cart、kick、pack。
+
+还没接：
+
+| 网站 | 原因 |
+|---|---|
+| go | 代码已写好，等首页二维码的改动推送后上线（integ-life/short-url） |
+| chinese-chess | 主工作区在 `feat/wasm-engine-play` 分支，有没提交的改动 |
+| elements | 主工作区有没提交的改动和一个没推送的提交 |
+| 门户、knowledge、blog、chat 等应用、后台和接口类网站 | 不是公开的工具、游戏或学习站，不在这次范围内 |
+
+新接一个站：用 `<integ-family-bar>` 的可以直接拷 lab 的 `feedback-bar.js`，再调用 `addFeedback(bar, { lang, item })`；用 React `FamilyBar` 的把 chess 的 `FeedbackAction` 传给 `actions`；没有共用顶栏的看 3d。
 
 顶栏在手机上最多放两个站内按钮，第三个会被收进「⋯」。
 
