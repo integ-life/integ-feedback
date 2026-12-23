@@ -58,6 +58,7 @@ await IntegFeedback.open({ item: 'Merge 2048', lang: 'zh', theme: 'dark', onOpen
 | fitness | 首页、画廊、作品页顶栏（游玩画面没有） | flyfy1/fitness-pair `apps/arcade/src/feedback-bar.js` | `apps/arcade/deploy/pi/deploy.py` |
 | chess | 每页顶栏 | integ-life/chess `frontend/src/FeedbackAction.tsx` | `cd frontend && npm run deploy` |
 | lang | 每页顶栏（静态阅读页没有） | integ-life/lingulet `frontend/src/app/FeedbackAction.tsx`、`openFeedback.ts` | `scripts/release-frontend.sh` |
+| go | 首页、落地页、「我的链接」、统计页顶栏（跳转、预览、停用说明、举报、隐私页没有） | integ-life/short-url `static/go/feedback.js` | 在 Pi 上跑 `scripts/deploy.sh` |
 | 3d | 页头右侧 | integ-life/3d-integ-life `web/js/feedback.js` | 交叉编译后换 Pi 上的二进制 |
 
 toy：smash、charge、void、pop、knock、purr、squish、scratch、peel、twirl、yoink、silk、crunch、pour、scoop、boom、zip、stamp、chop、skip、pan、roll、clack、snip、stack、sweep、hop、fog、fan、split、thread、knot、sneak、cart、kick、pack。
@@ -66,7 +67,6 @@ toy：smash、charge、void、pop、knock、purr、squish、scratch、peel、twi
 
 | 网站 | 原因 |
 |---|---|
-| go | 代码已写好，等首页二维码的改动推送后上线（integ-life/short-url） |
 | chinese-chess | 主工作区在 `feat/wasm-engine-play` 分支，有没提交的改动 |
 | elements | 主工作区有没提交的改动和一个没推送的提交 |
 | 门户、knowledge、blog、chat 等应用、后台和接口类网站 | 不是公开的工具、游戏或学习站，不在这次范围内 |
