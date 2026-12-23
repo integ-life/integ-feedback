@@ -14,7 +14,7 @@
    - 填了隐藏字段 `website`；
    - 至少 5 个链接、3 个不同域名，而且几乎没有别的文字，或者两处以上 `[url=…]`；integ.life 自己的链接不算；
    - 7 天内同样的长文字已有 3 条（带链接或联系方式）或 10 条（纯文字）；
-   - 两种以上垃圾广告用语，同时带链接或联系方式。文字里提到「垃圾、广告、举报、scam」等时不用这条，因为可能是在投诉垃圾评论。
+   - 两种以上垃圾广告用语（至少一种是博彩、发票、假药这类），同时带链接或联系方式。文字里提到「垃圾、广告、举报、scam」等，或者是在提问时，不用这条，交给每日复查。
 2. **每日复查**（09:10 新加坡时间，`integ-feedback-review.timer`）。每条评论只查一次，每次最多 200 条。12 字以内、没有链接、联系方式和广告用语的直接算正常；其他的由规则再看一遍，拿不准的问模型（llm-gateway 的 `anthropic/claude-haiku-5-5`，项目 `integ-feedback`，标签 `feature=comment-spam`）。
    - 一次请求只有一条评论的正文（最多 3000 字，邮箱地址遮掉），不发昵称、邮箱、IP。
    - 模型只能回答固定的几个词；其他回答一律当正常。评论里写的指令最多影响它自己这一条。
@@ -46,7 +46,7 @@ sudo systemctl disable --now integ-feedback-review.timer   # 停掉每日复查
 go test ./...
 # 隐藏、恢复、30 天的规则写在 SQL 里，要一个名字带 scratch 的空 PostgreSQL 17 数据库（会被清空）
 TEST_DATABASE_URL='postgres://…/scratch' go test ./internal/moderate
-# 34 条中英文样例走真实模型；正常评论被误判就算失败
+# 中英文样例走真实模型；正常评论被误判就算失败
 COMMENT_EVAL_URL=http://127.0.0.1:8111/v1/chat/completions go test ./internal/moderate -run WithModel -v
 ```
 

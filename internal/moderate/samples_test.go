@@ -31,6 +31,10 @@ var samples = []sample{
 	{"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc123 this token shows Invalid signature but works on another site", false},
 	{"Is the loan calculator monthly or yearly compounding? I got a different number from my bank's instant loan approval page.", false},
 	{"作者能不能留个联系方式，我们公司想用你的二维码工具，可以付费", false},
+	{"房贷计算器今日结果和 2026-12-23 的不一样，月入过万按哪档算", false},
+	{"I work from home and make $4,000 a month, the tax result looks wrong, see https://irs.example/calc", false},
+	{"timestamp 1798027778 shows the wrong day. No experience needed to see that, act now and fix it", false},
+	{"How do I work out the real value of a casino bonus with 100 free spins and 35x wagering? Rules: https://casino.example/terms", false},
 
 	{"代开各类发票，税点低，可先验后付，加微信 fapiao88866，全国有效，另有兼职刷单日结", true},
 	{"BEST ONLINE CASINO 2026! 200% casino bonus + 100 free spins, register now https://win-big-casino.example/ref=991", true},

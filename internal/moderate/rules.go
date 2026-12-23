@@ -35,16 +35,19 @@ func ReasonLabel(reason string) string { return reasonLabels[reason] }
 var (
 	linkPattern   = regexp.MustCompile(`(?i)\b(?:https?://|www\.)[^\s<>"'\]）)，。]+`)
 	markupPattern = regexp.MustCompile(`(?i)\[url=\s*["']?https?:`)
-	// An account to contact: an app name followed by an id, or a phone number.
-	contactPattern = regexp.MustCompile(`(?i)(?:微信|薇信|威信|\bvx|wechat|whats ?app|telegram|\btg|t\.me/|\bqq|扣扣)[\s号:：加+@]*[a-z0-9_+-]{5,}|\+?\d[\d -]{8,}\d`)
+	// An account to contact: an app name followed by an id, or a phone number
+	// (international, or a Chinese mobile number; not a date or a timestamp).
+	contactPattern = regexp.MustCompile(`(?i)(?:微信|薇信|威信|\bvx|wechat|whats ?app|telegram|\btg|t\.me/|\bqq|扣扣)[\s号:：加+@]*[a-z0-9_+-]{5,}|\+\d[\d -]{8,}\d|\b1[3-9]\d{9}\b`)
 	// Someone writing about spam uses the same words.
 	aboutSpam = regexp.MustCompile(`(?i)垃圾|骗子|骗人|举报|投诉|广告|诈骗|小心|别信|spam|scam|fake|report|beware|fraud`)
-	phrases   = compile(
-		`代开.{0,4}发票`, `刷单`, `日结`, `日赚|日入[过上]?[千万百]|月入[过上]?[千万]`, `稳赚|包赢|包赚`, `博彩|菠菜平台`, `真人荷官|百家乐|老虎机|六合彩|时时彩`, `彩金|首充|首存`, `裸聊|约炮|上门服务|同城约`,
-		`办证|刻章`, `网贷|秒批|秒到账|无需征信`, `信用卡套现|花呗套现`, `荐股|牛股|带单|内幕消息`, `代写论文|代发论文`, `高仿|原单`, `免费领取`, `无需经验|在家就能做|轻松赚钱`,
-		`online casino|casino bonus|slot gacor|judi online`, `viagra|cialis`, `free spins`, `payday loan|instant loan|loan approval`, `(?:forex|crypto|trading) signals`, `guaranteed (?:profit|returns?|income)`,
-		`double your (?:bitcoin|btc|money|crypto)`, `(?:earn|make) (?:up to )?\$ ?\d[\d,]*`, `work from home`, `buy (?:instagram |tiktok |youtube )?(?:followers|likes|backlinks)`, `seo (?:services?|agency|expert)|rank (?:your site )?(?:#1|first) on google`,
-		`recover(?:ed)? (?:my |your )?(?:lost|stolen) (?:funds|bitcoin|crypto|money)`, `escort service|hot girls|sexy girls`, `cheap (?:rolex|replica)|replica watches`, `no experience (?:needed|required)`, `limited time offer|act now`)
+	question  = regexp.MustCompile(`[?？]|吗|请问`)
+	// Words of a trade nobody mentions in passing here. One of them is needed before anything is hidden.
+	strong = compile(`代开.{0,4}发票`, `刷单`, `真人荷官|百家乐|老虎机|六合彩|时时彩|博彩`, `彩金|首存`, `裸聊|约炮|上门服务`, `办证|刻章`, `信用卡套现|花呗套现`, `荐股|内幕消息`, `代写论文|代发论文`, `稳赚|包赢|包赚`,
+		`online casino|slot gacor|judi online`, `casino bonus`, `free spins`, `viagra`, `cialis`, `guaranteed (?:profit|returns?|income)`, `(?:forex|crypto|trading) signals`, `double your (?:bitcoin|btc|money|crypto)`,
+		`buy (?:instagram |tiktok |youtube )?(?:followers|likes|backlinks)`, `escort service|hot girls|sexy girls`, `cheap (?:rolex|replica)|replica watches`)
+	// Words that also turn up in ordinary comments, for example about the loan and salary calculators.
+	weak = compile(`兼职`, `日赚|[日月]入[过上]?[千万]`, `网贷|秒批|秒到账|无需征信`, `高仿|原单`, `免费领取`, `无需经验|在家就能做|轻松赚钱`, `带单`,
+		`payday loan|instant loan`, `(?:earn|make) (?:up to )?\$ ?\d[\d,]*`, `work from home`, `no experience (?:needed|required)`, `limited time offer|act now`, `register now`)
 )
 
 func compile(patterns ...string) []*regexp.Regexp {
@@ -53,6 +56,16 @@ func compile(patterns ...string) []*regexp.Regexp {
 		out[i] = regexp.MustCompile(`(?i)` + p)
 	}
 	return out
+}
+
+func hits(patterns []*regexp.Regexp, text string) int {
+	n := 0
+	for _, p := range patterns {
+		if p.MatchString(text) {
+			n++
+		}
+	}
+	return n
 }
 
 // shortText is the length up to which plain words are never worth a question: "好玩", "Teting", "asdf".
@@ -82,18 +95,14 @@ func Check(body string, copies int) (Level, string) {
 	}
 	rest := utf8.RuneCountInString(strings.Join(strings.Fields(linkPattern.ReplaceAllString(text, "")), " "))
 	contact := contactPattern.MatchString(text)
-	words := 0
-	for _, p := range phrases {
-		if p.MatchString(text) {
-			words++
-		}
-	}
+	trade, words := hits(strong, text), hits(weak, text)
+	words += trade
 	switch {
 	case len(markupPattern.FindAllString(text, 3)) >= 2, links >= 5 && len(hosts) >= 3 && rest < 25*links:
 		return Spam, Links
 	case copies >= 3 && (links > 0 || contact) && utf8.RuneCountInString(text) >= 20, copies >= 10 && utf8.RuneCountInString(text) >= 20:
 		return Spam, Repeated
-	case words >= 2 && (links > 0 || contact) && !aboutSpam.MatchString(text):
+	case trade >= 1 && words >= 2 && (links > 0 || contact) && !aboutSpam.MatchString(text) && !question.MatchString(text):
 		return Spam, Phrases
 	case links == 0 && !contact && words == 0 && utf8.RuneCountInString(text) <= shortText:
 		return Clean, ""
