@@ -64,6 +64,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	// This API-path alias bypasses the legacy /sdk/* static CDN worker.
 	m.HandleFunc("GET /v1/feedback/client.js", func(w http.ResponseWriter, _ *http.Request) {
+		// The CDN keeps one copy for every site, so the header must not name one of them.
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=300")
 		_, _ = w.Write(feedbackJS)

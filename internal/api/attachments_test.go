@@ -72,7 +72,7 @@ func TestSharedSDKPublicButReportsAndImagesNotPublic(t *testing.T) {
 	req.Header.Set("Origin", "https://tools.integ.life")
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, req)
-	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "prepareFeedbackImage") || rr.Header().Get("Access-Control-Allow-Origin") != "https://tools.integ.life" {
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "prepareFeedbackImage") || rr.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Fatal("shared client unavailable")
 	}
 	for _, path := range []string{"/v1/feedback", "/v1/feedback/f1/image", "/internal/feedback"} {

@@ -4,6 +4,8 @@
 
 生产 API 的固定地址为 `https://discuss.integ.life`。
 
+给网站加反馈按钮：见 [docs/widget.md](docs/widget.md)（一行脚本）。
+
 ## 能力
 
 - 按 `project + resource` 隔离评论线程，支持回复和游标分页。

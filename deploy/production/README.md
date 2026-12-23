@@ -19,3 +19,12 @@ curl --fail https://discuss.integ.life/sdk/v1/comments.js
 ```
 
 `ALLOWED_ORIGINS` 必须列出每个实际嵌入 SDK 的主站或子站 origin，不能使用 `*`。
+
+## 当前生产环境（2026-12-23 核对）
+
+Raspberry Pi `songyy-pi`，不是上面的 Docker + Caddy：本机 PostgreSQL 17（库 `integ_feedback`，表属于角色 `integ_feedback`），Cloudflare Tunnel `integ-pi` 直接转到 `127.0.0.1:8385`。**不要在 Pi 上运行 `install-on-host.sh`。**
+
+- 服务环境：`/etc/integ-feedback.env`；登录和通知在 drop-in `integ-feedback.service.d/widget.conf`（本目录 `widget.conf`）和 root-only 的 `/etc/integ-feedback-widget.env`（只有 `INTEG_AUTH_CLIENT_SECRET`）。
+- SB Inbox 的密钥由 systemd `LoadCredential` 从 `~songyy/.config/second-brain/notify-secret` 交给服务，不复制。
+- integ-auth 的 client `integ-feedback` 登记在 `/etc/integ-auth-notify.env` 的 `INTEG_AUTH_EXTRA_CLIENTS`（和 `integ-notify` 同一个 JSON 数组）。
+- 发布：`scripts/deploy-pi.sh`（本机测试、交叉编译、备份数据库和旧程序、执行新 migration、重启、核对版本）。回滚命令由脚本打印；migration 只新增，旧程序可以直接用新表结构。

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -104,7 +105,17 @@ func (p *Postgres) DeleteComment(ctx context.Context, project, id string, a Acto
 }
 
 func (p *Postgres) CreateFeedback(ctx context.Context, project, resource, kind, body string, a Actor, attachments [][]byte) (Feedback, error) {
-	f := Feedback{ID: uuid.NewString(), ProjectID: project, Resource: resource, Kind: kind, Body: body, Status: "new", Author: Author{Name: a.Name, UserID: a.UserID, Registered: a.Registered}}
+	return p.insertFeedback(ctx, WidgetFeedback{ProjectID: project, Kind: kind, Body: body, Actor: a, Images: attachments, Context: PageContext{Path: resource}})
+}
+
+// insertFeedback stores a report from either API; the resource is the page path.
+func (p *Postgres) insertFeedback(ctx context.Context, in WidgetFeedback) (Feedback, error) {
+	project, resource, a, attachments := in.ProjectID, in.Context.Path, in.Actor, in.Images
+	f := Feedback{ID: uuid.NewString(), ProjectID: project, Resource: resource, Kind: in.Kind, Body: in.Body, Status: "new", Author: Author{Name: a.Name, UserID: a.UserID, Registered: a.Registered}}
+	page, err := json.Marshal(in.Context)
+	if err != nil {
+		return f, err
+	}
 	var uid any
 	if a.Registered {
 		uid = a.UserID
@@ -142,7 +153,9 @@ func (p *Postgres) CreateFeedback(ctx context.Context, project, resource, kind, 
 		f.HasAttachment = true
 		f.AttachmentCount = len(attachments)
 	}
-	err = tx.QueryRow(ctx, `INSERT INTO feedback(id,project_id,resource,kind,body,user_id,author_name,author_email,attachment,attachment_consent_at,extra_attachments) VALUES($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),$9,$10,$11) RETURNING created_at`, f.ID, project, resource, kind, body, uid, a.Name, a.Email, attachment, consent, extra).Scan(&f.CreatedAt)
+	err = tx.QueryRow(ctx, `INSERT INTO feedback(id,project_id,resource,kind,body,user_id,author_name,author_email,attachment,attachment_consent_at,extra_attachments,contact,client_ref,context) VALUES($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),$9,$10,$11,NULLIF($12,''),NULLIF($13,'')::uuid,$14)
+		ON CONFLICT (project_id,client_ref) WHERE client_ref IS NOT NULL DO UPDATE SET client_ref=EXCLUDED.client_ref RETURNING id::text,created_at`,
+		f.ID, project, resource, in.Kind, in.Body, uid, a.Name, a.Email, attachment, consent, extra, in.Contact, in.ClientRef, page).Scan(&f.ID, &f.CreatedAt)
 	if err == nil {
 		err = tx.Commit(ctx)
 	}

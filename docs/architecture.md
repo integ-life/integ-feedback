@@ -15,4 +15,4 @@ PostgreSQL (projects, comments, private guest identity, feedback)
 
 注册身份只接受 integ-auth 返回的 `sub`，不接受客户端自报 `user_id`。游客身份明确标记为 `registered: false`。公开模型没有邮箱字段，避免误泄漏。后续管理端应使用独立的管理凭据，而不是 publishable project key。
 
-首版刻意不包含投票、通知、审核后台和实时 WebSocket；数据模型保留稳定 ID 与状态字段，可在不破坏 SDK 的前提下增量加入。
+首版刻意不包含投票、通知、审核后台和实时 WebSocket（通知和站长列表已于 2026-12-23 加入，见 [widget.md](widget.md)）；数据模型保留稳定 ID 与状态字段，可在不破坏 SDK 的前提下增量加入。

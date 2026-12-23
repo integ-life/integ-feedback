@@ -2,7 +2,7 @@
 
 生产 Base URL：`https://discuss.integ.life`。
 
-所有 `/v1/*` 请求必须带 `X-Project-Key`。登录用户另带 `Authorization: Bearer <integ-auth access token>`。JSON 错误格式为 `{"error":{"code":"...","message":"..."}}`。
+除了反馈组件的接口（`/v1/embed*.js`、`/v1/widget/*`，按来源识别网站，见 [widget.md](widget.md)），所有 `/v1/*` 请求必须带 `X-Project-Key`。登录用户另带 `Authorization: Bearer <integ-auth access token>`。JSON 错误格式为 `{"error":{"code":"...","message":"..."}}`。
 
 | Method | Path | 用途 |
 |---|---|---|
