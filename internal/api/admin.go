@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/integ-life/integ-feedback/internal/inbox"
@@ -14,13 +15,7 @@ import (
 
 var singapore = time.FixedZone("SGT", 8*3600)
 
-var adminTemplate = template.Must(template.New("admin").Funcs(template.FuncMap{
-	"kind":  inbox.KindLabel,
-	"when":  func(t time.Time) string { return t.In(singapore).Format("2006-01-02 15:04") },
-	"times": func(n int) []int { return make([]int, n) },
-}).Parse(`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>网站反馈</title>
-<style nonce="{{.Nonce}}">
-:root{color-scheme:light dark;--line:#8885;--soft:#8881}
+const adminCSS = `:root{color-scheme:light dark;--line:#8885;--soft:#8881}
 body{font:16px/1.6 system-ui,sans-serif;max-width:46rem;margin:0 auto;padding:1.25rem}
 h1{font-size:1.35rem;margin:0 0 .75rem}nav{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.6rem}
 nav a,button{font:inherit;font-size:.92rem;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:.35rem .75rem;background:none;cursor:pointer}
@@ -30,9 +25,18 @@ header{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:baseline}header
 .text{white-space:pre-wrap;overflow-wrap:anywhere;margin:.7rem 0;max-height:28rem;overflow:auto}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.1rem .75rem;margin:.6rem 0}dt{white-space:nowrap}dd{margin:0;overflow-wrap:anywhere}
 .reply{color:CanvasText;font-weight:600}img{max-width:100%;max-height:22rem;border:1px solid var(--line);border-radius:8px}
-</style>
+`
+
+var adminTemplate = template.Must(template.New("admin").Funcs(template.FuncMap{
+	"kind":  inbox.KindLabel,
+	"when":  func(t time.Time) string { return t.In(singapore).Format("2006-01-02 15:04") },
+	"times": func(n int) []int { return make([]int, n) },
+}).Parse(`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>网站反馈</title>
+<style nonce="{{.Nonce}}">
+` + adminCSS + `</style>
 <h1>网站反馈</h1>
-<nav aria-label="站点"><a href="/admin{{if .Handled}}?handled=1{{end}}"{{if not .Site}} aria-current="page"{{end}}>全部</a>{{range .Projects}}<a href="/admin?site={{.Slug}}{{if $.Handled}}&amp;handled=1{{end}}"{{if eq .Slug $.Site}} aria-current="page"{{end}}>{{.Name}}{{if .Open}} {{.Open}}{{end}}</a>{{end}}</nav>
+{{if .Comments}}<nav aria-label="类型"><a href="/admin" aria-current="page">反馈</a><a href="/admin/comments">评论</a></nav>
+{{end}}<nav aria-label="站点"><a href="/admin{{if .Handled}}?handled=1{{end}}"{{if not .Site}} aria-current="page"{{end}}>全部</a>{{range .Projects}}<a href="/admin?site={{.Slug}}{{if $.Handled}}&amp;handled=1{{end}}"{{if eq .Slug $.Site}} aria-current="page"{{end}}>{{.Name}}{{if .Open}} {{.Open}}{{end}}</a>{{end}}</nav>
 <nav aria-label="状态"><a href="/admin{{if .Site}}?site={{.Site}}{{end}}"{{if not .Handled}} aria-current="page"{{end}}>未处理</a><a href="/admin?handled=1{{if .Site}}&amp;site={{.Site}}{{end}}"{{if .Handled}} aria-current="page"{{end}}>已处理</a></nav>
 <p><small>内容由外部访客填写。截图保留 30 天。最多显示最近 200 条。</small></p>
 {{range .Reports}}{{$id := .ID}}<article id="fb-{{.ID}}"><header><b>{{kind .Kind}}</b><span>{{.ProjectName}}{{with .Context.Item}} · {{.}}{{end}}</span><small>{{when .CreatedAt}}</small></header>
@@ -51,13 +55,17 @@ func (g *Widget) admin(w http.ResponseWriter, r *http.Request) bool {
 	if err == nil && s.Admin {
 		return true
 	}
+	login := "/v1/widget/login?next=admin&lang=zh"
+	if strings.HasPrefix(r.URL.Path, "/admin/comments") {
+		login = "/v1/widget/login?next=comments&lang=zh"
+	}
 	if err == nil {
 		pageHeaders(w, "style-src 'none'")
 		w.WriteHeader(403)
-		_, _ = w.Write([]byte(`<!doctype html><meta charset="utf-8"><title>网站反馈</title><p>这个页面只对站长开放。<a href="/v1/widget/login?next=admin&amp;lang=zh">用站长账户登录</a></p>`))
+		_, _ = w.Write([]byte(`<!doctype html><meta charset="utf-8"><title>网站反馈</title><p>这个页面只对站长开放。<a href="` + template.HTMLEscapeString(login) + `">用站长账户登录</a></p>`))
 		return false
 	}
-	http.Redirect(w, r, "/v1/widget/login?next=admin&lang=zh", http.StatusSeeOther)
+	http.Redirect(w, r, login, http.StatusSeeOther)
 	return false
 }
 
@@ -68,9 +76,10 @@ func (g *Widget) adminPage(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		Nonce, Site string
 		Handled     bool
+		Comments    bool // the comments list exists
 		Projects    []store.ProjectCount
 		Reports     []store.Report
-	}{Nonce: randomToken(), Site: r.URL.Query().Get("site"), Handled: r.URL.Query().Get("handled") == "1"}
+	}{Nonce: randomToken(), Site: r.URL.Query().Get("site"), Handled: r.URL.Query().Get("handled") == "1", Comments: g.Comments != nil}
 	var err error
 	if data.Projects, err = g.Repo.ProjectCounts(r.Context()); err == nil {
 		data.Reports, err = g.Repo.ListReports(r.Context(), data.Site, data.Handled, 200)
@@ -83,13 +92,18 @@ func (g *Widget) adminPage(w http.ResponseWriter, r *http.Request) {
 	_ = adminTemplate.Execute(w, data)
 }
 
-func (g *Widget) adminStatus(w http.ResponseWriter, r *http.Request) {
-	// Sibling subdomains are same-site and would carry the cookie, so the origin must be this one exactly.
+// sameOrigin guards every write. Sibling subdomains are same-site and would carry the cookie, so the origin must be
+// this one exactly.
+func (g *Widget) sameOrigin(w http.ResponseWriter, r *http.Request) bool {
 	if r.Header.Get("Origin") != g.PublicURL {
 		http.Error(w, "forbidden", 403)
-		return
+		return false
 	}
-	if !g.admin(w, r) {
+	return true
+}
+
+func (g *Widget) adminStatus(w http.ResponseWriter, r *http.Request) {
+	if !g.sameOrigin(w, r) || !g.admin(w, r) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)

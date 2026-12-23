@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/integ-life/integ-feedback/internal/auth"
+	"github.com/integ-life/integ-feedback/internal/moderate"
 	"github.com/integ-life/integ-feedback/internal/store"
 )
 
@@ -19,11 +20,12 @@ import (
 var commentsJS []byte
 
 type Server struct {
-	repo     store.Repository
-	auth     *auth.Resolver
-	allowed  map[string]bool
-	uploadMu sync.Mutex
-	uploads  map[string]uploadWindow
+	CommentStored func() // called after a visible comment is stored; must not block
+	repo          store.Repository
+	auth          *auth.Resolver
+	allowed       map[string]bool
+	uploadMu      sync.Mutex
+	uploads       map[string]uploadWindow
 }
 
 type uploadWindow struct {
@@ -122,6 +124,7 @@ type createCommentRequest struct {
 	Body       string `json:"body"`
 	GuestName  string `json:"guest_name"`
 	GuestEmail string `json:"guest_email"`
+	Website    string `json:"website"` // honeypot: a field no person sees
 }
 
 func (s *Server) createComment(w http.ResponseWriter, r *http.Request) {
@@ -135,7 +138,21 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request) {
 		problem(w, 401, "invalid_identity", err.Error())
 		return
 	}
-	c, err := s.repo.CreateComment(r.Context(), r.Header.Get("X-Project-ID"), in.Resource, in.ParentID, strings.TrimSpace(in.Body), a)
+	body := strings.TrimSpace(in.Body)
+	hide := ""
+	if in.Website != "" {
+		hide = moderate.Honeypot
+	} else {
+		copies, err := s.repo.CommentCopies(r.Context(), body)
+		if err != nil {
+			copies = 0 // the daily check counts again
+		}
+		if level, reason := moderate.Check(body, copies); level == moderate.Spam {
+			hide = reason
+		}
+	}
+	// The answer is the same for a hidden comment, so a bot learns nothing.
+	c, err := s.repo.CreateComment(r.Context(), r.Header.Get("X-Project-ID"), in.Resource, in.ParentID, body, a, hide)
 	if errors.Is(err, store.ErrNotFound) {
 		problem(w, 400, "invalid_parent", "Parent comment must exist in the same thread")
 		return
@@ -143,6 +160,9 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		problem(w, 500, "store_error", "Could not save comment")
 		return
+	}
+	if hide == "" && s.CommentStored != nil {
+		s.CommentStored()
 	}
 	write(w, 201, c)
 }

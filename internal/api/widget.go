@@ -34,7 +34,8 @@ type Widget struct {
 	Repo      store.WidgetRepository
 	PublicURL string // https://discuss.integ.life
 	OAuth     OAuth
-	Stored    func() // called after a report is stored; must not block
+	Comments  CommentModerator // the owner's comment list; nil leaves it out
+	Stored    func()           // called after a report is stored; must not block
 	limits    limiter
 }
 
@@ -66,6 +67,7 @@ func (g *Widget) Handler(next http.Handler) http.Handler {
 	m.HandleFunc("GET /admin", g.adminPage)
 	m.HandleFunc("GET /admin/{id}/image/{n}", g.adminImage)
 	m.HandleFunc("POST /admin/{id}/status", g.adminStatus)
+	g.commentRoutes(m)
 	m.Handle("/", next)
 	return m
 }

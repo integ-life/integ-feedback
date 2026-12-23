@@ -14,6 +14,7 @@ import (
 	"github.com/integ-life/integ-feedback/internal/api"
 	"github.com/integ-life/integ-feedback/internal/auth"
 	"github.com/integ-life/integ-feedback/internal/inbox"
+	"github.com/integ-life/integ-feedback/internal/moderate"
 	"github.com/integ-life/integ-feedback/internal/store"
 )
 
@@ -26,6 +27,16 @@ func main() {
 		log.Fatal(err)
 	}
 	defer repo.Close()
+	public := env("PUBLIC_URL", "https://discuss.integ.life")
+	inboxURL := env("INBOX_NOTIFY_URL", "http://127.0.0.1:8768/api/notify")
+	comments := inbox.NewComments(store.CommentQueue{Postgres: repo}, inboxURL, inboxSecret(), public+"/admin/comments")
+	if len(os.Args) > 1 {
+		if os.Args[1] != "review-comments" {
+			log.Fatalf("unknown command %q", os.Args[1])
+		}
+		reviewComments(ctx, repo, comments)
+		return
+	}
 	go func() {
 		ticker := time.NewTicker(6 * time.Hour)
 		defer ticker.Stop()
@@ -44,18 +55,20 @@ func main() {
 	}()
 	origins := split(os.Getenv("ALLOWED_ORIGINS"))
 	resolver := auth.New(os.Getenv("OIDC_USERINFO_URL"))
-	public := env("PUBLIC_URL", "https://discuss.integ.life")
-	widget := &api.Widget{Repo: repo, PublicURL: public, OAuth: api.OAuth{Issuer: env("INTEG_AUTH_ISSUER", "https://auth.integ.life"), ClientID: env("INTEG_AUTH_CLIENT_ID", "integ-feedback"),
+	server := api.New(repo, resolver, origins)
+	widget := &api.Widget{Repo: repo, Comments: repo, PublicURL: public, OAuth: api.OAuth{Issuer: env("INTEG_AUTH_ISSUER", "https://auth.integ.life"), ClientID: env("INTEG_AUTH_CLIENT_ID", "integ-feedback"),
 		ClientSecret: os.Getenv("INTEG_AUTH_CLIENT_SECRET"), RedirectURI: public + "/oauth/callback", Client: &http.Client{Timeout: 10 * time.Second}}}
 	if secret := inboxSecret(); secret != "" {
-		notifier := inbox.New(repo, env("INBOX_NOTIFY_URL", "http://127.0.0.1:8768/api/notify"), secret, public+"/admin")
+		notifier := inbox.New(repo, inboxURL, secret, public+"/admin")
 		widget.Stored = notifier.Wake
 		go notifier.Run(ctx)
+		server.CommentStored = comments.Wake
+		go comments.Run(ctx)
 	} else {
-		log.Print("no inbox secret: new feedback is stored but not announced")
+		log.Print("no inbox secret: new feedback and comments are stored but not announced")
 	}
 	// A photo from a slow phone needs more than a few seconds to arrive.
-	srv := &http.Server{Addr: env("HTTP_ADDR", ":8080"), Handler: widget.Handler(api.New(repo, resolver, origins).Handler()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 60 * time.Second}
+	srv := &http.Server{Addr: env("HTTP_ADDR", ":8080"), Handler: widget.Handler(server.Handler()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 60 * time.Second}
 	go func() {
 		<-ctx.Done()
 		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -65,6 +78,18 @@ func main() {
 	log.Printf("integ-feedback listening on %s", srv.Addr)
 	if err = srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
+	}
+}
+
+// reviewComments is the daily cleanup (deploy/production/integ-feedback-review.timer). It can be run again at any time.
+func reviewComments(ctx context.Context, repo *store.Postgres, notifier *inbox.Notifier) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	model := moderate.NewGateway(env("LLM_GATEWAY_URL", "http://127.0.0.1:8111/v1/chat/completions"), env("COMMENT_MODEL", "anthropic/claude-haiku-5-5"), "production")
+	result, err := moderate.Review{Repo: repo, Model: model, Report: notifier.ReportHidden, Limit: 200}.Run(ctx)
+	log.Printf("comment review: kept %d, hidden %d, left for next time %d, removed after 30 days %d, reported %d", result.Kept, result.Hidden, result.Skipped, result.Purged, result.Reported)
+	if err != nil {
+		log.Fatalf("comment review incomplete: %v", err)
 	}
 }
 

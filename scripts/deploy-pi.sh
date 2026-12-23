@@ -7,12 +7,15 @@ target="${1:-pi}"
 [[ -z "$(git status --porcelain)" ]] || { echo 'A clean checkout is required'; exit 1; }
 git fetch -q origin main
 [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || { echo 'HEAD must be origin/main'; exit 1; }
+live="$(ssh "$target" curl -fsS http://127.0.0.1:8385/version | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p')"
+git merge-base --is-ancestor "$live" HEAD || { echo "The live commit $live is not in HEAD"; exit 1; }
 go test ./...
 build="$(mktemp -d)"
 trap 'rm -rf "$build"' EXIT
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$build/integ-feedback" ./cmd/server
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$build/integ-feedback-export" ./cmd/feedback-export
 cp -R migrations "$build/migrations"
+cp deploy/production/integ-feedback-review.service deploy/production/integ-feedback-review.timer "$build/"
 remote="$(ssh "$target" 'mktemp -d /tmp/integ-feedback-release.XXXXXX')"
 scp -qr "$build/." "$target:$remote/"
 ssh "$target" sudo -n sh -s "$remote" <<'REMOTE'
@@ -36,6 +39,9 @@ done
 install -m 0755 "$release/integ-feedback" /usr/local/bin/integ-feedback
 install -m 0755 "$release/integ-feedback-export" /usr/local/bin/integ-feedback-export
 rollback="sudo install -m 0755 $backup/integ-feedback $backup/integ-feedback-export /usr/local/bin/ && sudo systemctl restart integ-feedback"
+install -m 0644 "$release/integ-feedback-review.service" "$release/integ-feedback-review.timer" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable -q --now integ-feedback-review.timer
 systemctl restart integ-feedback
 curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8385/version || { echo; echo "FAILED, roll back: $rollback"; exit 1; }
 echo

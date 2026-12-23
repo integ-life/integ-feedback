@@ -6,6 +6,8 @@
 
 给网站加反馈按钮：见 [docs/widget.md](docs/widget.md)（一行脚本）。
 
+公开评论的通知、垃圾清理和处理页：见 [docs/comments.md](docs/comments.md)。
+
 ## 能力
 
 - 按 `project + resource` 隔离评论线程，支持回复和游标分页。

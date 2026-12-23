@@ -16,6 +16,7 @@ import (
 type fakeRepo struct {
 	actor         store.Actor
 	feedbackActor store.Actor
+	hideReason    string
 	attachment    []byte
 	attachments   [][]byte
 }
@@ -29,10 +30,11 @@ func (f *fakeRepo) ProjectForKey(_ context.Context, k string) (string, error) {
 func (f *fakeRepo) ListComments(context.Context, string, string, int, string) ([]store.Comment, string, error) {
 	return []store.Comment{{ID: "c1", Body: "hello", Author: store.Author{Name: "Guest"}, CreatedAt: time.Now()}}, "", nil
 }
-func (f *fakeRepo) CreateComment(_ context.Context, p, r, parent, body string, a store.Actor) (store.Comment, error) {
-	f.actor = a
+func (f *fakeRepo) CreateComment(_ context.Context, p, r, parent, body string, a store.Actor, hideReason string) (store.Comment, error) {
+	f.actor, f.hideReason = a, hideReason
 	return store.Comment{ID: "c2", ProjectID: p, Resource: r, Body: body, Author: store.Author{Name: a.Name, Registered: a.Registered}}, nil
 }
+func (f *fakeRepo) CommentCopies(context.Context, string) (int, error)               { return 0, nil }
 func (f *fakeRepo) DeleteComment(context.Context, string, string, store.Actor) error { return nil }
 func (f *fakeRepo) CreateFeedback(_ context.Context, p, r, k, b string, a store.Actor, attachments [][]byte) (store.Feedback, error) {
 	f.feedbackActor = a

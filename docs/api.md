@@ -23,6 +23,8 @@
 {"resource":"/settings","kind":"issue","body":"保存后没有提示","guest_name":"","guest_email":""}
 ```
 
+可选字段 `website` 是隐藏字段，只有机器人会填。明显是垃圾的评论照样返回 201，但不会出现在线程里（见 [comments.md](comments.md)）。
+
 `resource` 是宿主站自行定义的稳定内容标识（建议 pathname 或业务实体 URN），最大 500 字符。正文最大 10,000 字符。
 
 ## Image reports

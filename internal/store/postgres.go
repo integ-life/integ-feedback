@@ -53,7 +53,7 @@ func (p *Postgres) ListComments(ctx context.Context, project, resource string, l
 	} else {
 		return nil, "", errors.New("invalid cursor")
 	}
-	rows, err := p.pool.Query(ctx, `SELECT id::text, COALESCE(parent_id::text,''), body, COALESCE(user_id,''), COALESCE(NULLIF(author_name,''),'Guest'), user_id IS NOT NULL, created_at, updated_at FROM comments WHERE project_id=$1 AND resource=$2 AND deleted_at IS NULL AND created_at>$3 ORDER BY created_at,id LIMIT $4`, project, resource, cursor, limit+1)
+	rows, err := p.pool.Query(ctx, `SELECT id::text, COALESCE(parent_id::text,''), body, COALESCE(user_id,''), COALESCE(NULLIF(author_name,''),'Guest'), user_id IS NOT NULL, created_at, updated_at FROM comments WHERE project_id=$1 AND resource=$2 AND deleted_at IS NULL AND hidden_at IS NULL AND created_at>$3 ORDER BY created_at,id LIMIT $4`, project, resource, cursor, limit+1)
 	if err != nil {
 		return nil, "", err
 	}
@@ -76,7 +76,7 @@ func (p *Postgres) ListComments(ctx context.Context, project, resource string, l
 	return out, next, rows.Err()
 }
 
-func (p *Postgres) CreateComment(ctx context.Context, project, resource, parent, body string, a Actor) (Comment, error) {
+func (p *Postgres) CreateComment(ctx context.Context, project, resource, parent, body string, a Actor, hideReason string) (Comment, error) {
 	c := Comment{ID: uuid.NewString(), ProjectID: project, Resource: resource, ParentID: parent, Body: body, Author: Author{Name: a.Name, UserID: a.UserID, Registered: a.Registered}}
 	var uid any
 	if a.Registered {
@@ -86,10 +86,10 @@ func (p *Postgres) CreateComment(ctx context.Context, project, resource, parent,
 	if parent != "" {
 		pid = parent
 	}
-	err := p.pool.QueryRow(ctx, `INSERT INTO comments(id,project_id,resource,parent_id,body,user_id,author_name,author_email)
-		SELECT $1,$2,$3,$4,$5,$6,$7,NULLIF($8,'')
-		WHERE $4::uuid IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id=$4 AND project_id=$2 AND resource=$3 AND deleted_at IS NULL)
-		RETURNING created_at,updated_at`, c.ID, project, resource, pid, body, uid, a.Name, a.Email).Scan(&c.CreatedAt, &c.UpdatedAt)
+	err := p.pool.QueryRow(ctx, `INSERT INTO comments(id,project_id,resource,parent_id,body,user_id,author_name,author_email,hidden_at,hidden_by,hidden_reason)
+		SELECT $1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),CASE WHEN $9='' THEN NULL ELSE now() END,CASE WHEN $9='' THEN NULL ELSE 'rule' END,$9
+		WHERE $4::uuid IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id=$4 AND project_id=$2 AND resource=$3 AND deleted_at IS NULL AND hidden_at IS NULL)
+		RETURNING created_at,updated_at`, c.ID, project, resource, pid, body, uid, a.Name, a.Email, hideReason).Scan(&c.CreatedAt, &c.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Comment{}, ErrNotFound
 	}

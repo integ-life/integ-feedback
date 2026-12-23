@@ -27,4 +27,5 @@ Raspberry Pi `songyy-pi`，不是上面的 Docker + Caddy：本机 PostgreSQL 17
 - 服务环境：`/etc/integ-feedback.env`；登录和通知在 drop-in `integ-feedback.service.d/widget.conf`（本目录 `widget.conf`）和 root-only 的 `/etc/integ-feedback-widget.env`（只有 `INTEG_AUTH_CLIENT_SECRET`）。
 - SB Inbox 的密钥由 systemd `LoadCredential` 从 `~songyy/.config/second-brain/notify-secret` 交给服务，不复制。
 - integ-auth 的 client `integ-feedback` 登记在 `/etc/integ-auth-notify.env` 的 `INTEG_AUTH_EXTRA_CLIENTS`（和 `integ-notify` 同一个 JSON 数组）。
+- 每日评论复查：`integ-feedback-review.timer` + `.service`（本目录，由发布脚本安装），说明见 [docs/comments.md](../../docs/comments.md)。
 - 发布：`scripts/deploy-pi.sh`（本机测试、交叉编译、备份数据库和旧程序、执行新 migration、重启、核对版本）。回滚命令由脚本打印；migration 只新增，旧程序可以直接用新表结构。

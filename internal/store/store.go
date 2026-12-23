@@ -50,7 +50,9 @@ type Feedback struct {
 type Repository interface {
 	ProjectForKey(context.Context, string) (string, error)
 	ListComments(context.Context, string, string, int, string) ([]Comment, string, error)
-	CreateComment(context.Context, string, string, string, string, Actor) (Comment, error)
+	// CreateComment stores a comment; a non-empty hideReason stores it hidden (HiddenByRule).
+	CreateComment(ctx context.Context, project, resource, parent, body string, a Actor, hideReason string) (Comment, error)
+	CommentCopies(ctx context.Context, body string) (int, error)
 	DeleteComment(context.Context, string, string, Actor) error
 	CreateFeedback(context.Context, string, string, string, string, Actor, [][]byte) (Feedback, error)
 }

@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily check of public comments (discuss.integ.life)
+
+[Timer]
+OnCalendar=*-*-* 09:10:00 Asia/Singapore
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -31,11 +31,14 @@ type Notifier struct {
 	Window             time.Duration
 	Client             *http.Client
 	Now                func() time.Time
+	Message            func([]store.Report) (title, body string)
+	Key                string                                   // prefix of dedupe_key
+	Sources            func([]store.Report) []map[string]string // optional links shown with the item
 	wake               chan struct{}
 }
 
 func New(queue Queue, url, secret, admin string) *Notifier {
-	return &Notifier{Queue: queue, URL: url, Secret: secret, Admin: admin, Window: 10 * time.Minute, Client: &http.Client{Timeout: 10 * time.Second}, Now: time.Now, wake: make(chan struct{}, 1)}
+	return &Notifier{Queue: queue, URL: url, Secret: secret, Admin: admin, Window: 10 * time.Minute, Client: &http.Client{Timeout: 10 * time.Second}, Now: time.Now, Message: Message, Key: "integ-feedback", wake: make(chan struct{}, 1)}
 }
 
 // Wake asks for a look at the queue now; it never blocks the request that stored the report.
@@ -76,10 +79,26 @@ func (n *Notifier) Tick(ctx context.Context) error {
 	for i, r := range reports {
 		ids[i] = r.ID
 	}
-	title, body := Message(reports)
+	title, body := n.Message(reports)
+	var sources []map[string]string
+	if n.Sources != nil {
+		sources = n.Sources(reports)
+	}
+	if err = n.post(ctx, title, body, n.Admin, n.Key, ids, sources); err != nil {
+		return err
+	}
+	return n.Queue.MarkNotified(ctx, ids)
+}
+
+// post stores one item in SB Inbox. The same ids give the same dedupe_key, so a retry does not repeat an item.
+func (n *Notifier) post(ctx context.Context, title, body, link, key string, ids []string, sources []map[string]string) error {
 	sum := sha256.Sum256([]byte(strings.Join(ids, ",")))
-	payload, _ := json.Marshal(map[string]any{"title": title, "body": body, "kind": "message", "source": "integ-feedback",
-		"url": n.Admin, "dedupe_key": "integ-feedback:" + hex.EncodeToString(sum[:12])})
+	item := map[string]any{"title": title, "body": body, "kind": "message", "source": "integ-feedback",
+		"url": link, "dedupe_key": key + ":" + hex.EncodeToString(sum[:12])}
+	if len(sources) > 0 {
+		item["context"] = sources
+	}
+	payload, _ := json.Marshal(item)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.URL, bytes.NewReader(payload))
 	if err != nil {
 		return errors.New("bad inbox address")
@@ -95,7 +114,7 @@ func (n *Notifier) Tick(ctx context.Context) error {
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("inbox answered %d", res.StatusCode)
 	}
-	return n.Queue.MarkNotified(ctx, ids)
+	return nil
 }
 
 var kinds = map[string]string{"praise": "好用", "issue": "有问题", "idea": "想要新功能", "question": "提问", "other": "未分类"}

@@ -70,14 +70,17 @@ func (g *Widget) currentSession(r *http.Request) (store.Session, error) {
 	return g.Repo.SessionFor(r.Context(), hashToken(c.Value))
 }
 
+// afterLogin lists the owner's pages a sign-in may return to; anything else is the widget's popup.
+var afterLogin = map[string]string{"admin": "/admin", "comments": "/admin/comments"}
+
 func (g *Widget) login(w http.ResponseWriter, r *http.Request) {
 	if !g.OAuth.ready() {
 		problem(w, 503, "login_unavailable", "Sign-in is not configured")
 		return
 	}
 	next := "popup"
-	if r.URL.Query().Get("next") == "admin" {
-		next = "admin"
+	if _, page := afterLogin[r.URL.Query().Get("next")]; page {
+		next = r.URL.Query().Get("next")
 	}
 	lang := r.URL.Query().Get("lang")
 	if !wordPattern.MatchString(lang) {
@@ -125,8 +128,8 @@ func (g *Widget) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setCookie(w, sessionCookie, token, int(sessionLife.Seconds()))
-	if next == "admin" {
-		http.Redirect(w, r, "/admin", http.StatusSeeOther)
+	if to, page := afterLogin[next]; page {
+		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
 	g.loginPage(w, 200, lang, true)
