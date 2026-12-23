@@ -31,17 +31,33 @@ SQL
 | `data-item="Glass Smash"` | 工具或游戏名；不写就用网页标题 |
 | `data-lang` / `data-theme` | 不写就跟随 `<html lang>` 和 `data-integ-theme` / 系统深浅色 |
 
-自己决定位置（tools.integ.life 的做法，`src/App.tsx` 的 `ToolFeedback`）：
+**位置要求**：不滚动、最多点一次菜单就能看到「反馈 / Feedback」这几个字。
 
-```html
-<integ-feedback item="JSON Formatter" lang="zh"></integ-feedback>
-```
-
-用自己的按钮打开（games.integ.life 的做法，`src/feedback.ts`）：
+用自己的按钮打开（现在各站都这样做，脚本在第一次点按时才加载）：
 
 ```js
 await IntegFeedback.open({ item: 'Merge 2048', lang: 'zh', theme: 'dark', onOpen() {}, onClose() {} });
 ```
+
+| 选项 | 作用 |
+|---|---|
+| `item` | 工具或游戏名；不写就用网页标题 |
+| `path` | 代替网页地址里的路径。地址或标题里有短链后缀、作品编号、人名这类内容时，`path` 和 `item` 都要写成固定的词 |
+| `version` | 站点版本；不写就读 `/build-version.json` |
+
+现成的例子：
+
+| 网站 | 按钮在哪里 | 代码 |
+|---|---|---|
+| tools | 顶栏；工具下方另有一处 | integ-tools `src/feedback.ts` |
+| games | 首页和游戏顶栏、暂停面板、部分结算处 | integ-games `src/feedback.ts` |
+| 36 个 toy | 「更多」菜单 | 各仓库 `src/feedback.ts`、`MorePanel.tsx`（共用骨架，由 `_tools/sync.sh` 同步） |
+| 用 `<integ-family-bar>` 的站（lab、snake、story） | 顶栏 | `feedback-bar.js` 的 `addFeedback(bar, { lang, item })`，可以直接拷走 |
+| 用 React `FamilyBar` 的站（chess、lang） | 顶栏 | `FeedbackAction.tsx`，传给 `actions` |
+
+顶栏在手机上最多放两个站内按钮，第三个会被收进「⋯」。
+
+也可以放一个 `<integ-feedback item="JSON Formatter" lang="zh"></integ-feedback>`，脚本会在那里画出按钮。
 
 `onClose` 在面板消失后只执行一次，不论怎么关的。打不开时 `open()` 会 reject。
 

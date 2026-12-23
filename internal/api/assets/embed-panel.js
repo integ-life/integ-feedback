@@ -48,7 +48,7 @@ const siteVersion = () => fetch('/build-version.json', { signal: AbortSignal.tim
 /** What is still being written, kept for this page while the panel is closed. */
 let unsent = {}, imageCode;
 
-export function show({ api, lang, theme, item, version, onClose }) {
+export function show({ api, lang, theme, item, version, onClose, path }) {
   const t = T[lang] || T.en;
   const dark = theme ? theme === 'dark' : (document.documentElement.dataset.integTheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
   const host = document.createElement('div');
@@ -139,7 +139,7 @@ export function show({ api, lang, theme, item, version, onClose }) {
       const response = await fetch(`${api}/v1/widget/feedback`, {
         method: 'POST', credentials: 'include', signal: abort.signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ref: draft.ref, kind: draft.kind, text: draft.text, contact: draft.contact, image: draft.image || '', anonymous: anonymous || !user,
-          path: location.pathname, item: item || document.title.slice(0, 120), lang, screen: `${innerWidth}x${innerHeight}@${Math.round((devicePixelRatio || 1) * 100) / 100}`, version: version || await siteVersion(), website: $('[name=website]').value }),
+          path: path || location.pathname, item: item || document.title.slice(0, 120), lang, screen: `${innerWidth}x${innerHeight}@${Math.round((devicePixelRatio || 1) * 100) / 100}`, version: version || await siteVersion(), website: $('[name=website]').value }),
       });
       if (!response.ok) throw Object.assign(new Error('refused'), { status: response.status });
       unsent = {}; keep.set(null);
