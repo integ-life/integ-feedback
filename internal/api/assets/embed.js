@@ -5,8 +5,8 @@
   if (window.IntegFeedback || !window.customElements) return;
   const script = document.currentScript;
   const api = script && script.src ? new URL(script.src).origin : 'https://discuss.integ.life';
-  const LABELS = { en: 'Feedback', zh: '反馈', es: 'Comentarios', hi: 'प्रतिक्रिया', ar: 'ملاحظات', ja: 'フィードバック', id: 'Masukan' };
-  const FAILED = { en: 'Could not open. Try again', zh: '没打开，再试一次', es: 'No se pudo abrir. Reintentar', hi: 'नहीं खुला, फिर कोशिश करें', ar: 'تعذّر الفتح، أعد المحاولة', ja: '開けませんでした。もう一度', id: 'Gagal dibuka. Coba lagi' };
+  const LABELS = { en: 'Feedback', zh: '反馈', es: 'Comentarios', hi: 'प्रतिक्रिया', ar: 'ملاحظات', ja: 'フィードバック', id: 'Masukan', fr: 'Avis' };
+  const FAILED = { en: 'Could not open. Try again', zh: '没打开，再试一次', es: 'No se pudo abrir. Reintentar', hi: 'नहीं खुला, फिर कोशिश करें', ar: 'تعذّر الفتح، أعد المحاولة', ja: '開けませんでした。もう一度', id: 'Gagal dibuka. Coba lagi', fr: 'Ouverture impossible. Réessayer' };
   const langOf = (value) => { const code = String(value || document.documentElement.lang || 'en').toLowerCase().split(/[-_]/)[0]; return LABELS[code] ? code : 'en'; };
 
   let panel, tries = 0, opened = null;

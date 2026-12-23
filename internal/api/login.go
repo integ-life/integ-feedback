@@ -193,6 +193,7 @@ var loginDone = map[string][2]string{
 	"hi": {"आप साइन इन हो गए हैं। यह विंडो बंद करें और अपनी प्रतिक्रिया पर लौटें।", "साइन इन पूरा नहीं हुआ। यह विंडो बंद करें; आपका लिखा हुआ सुरक्षित है।"},
 	"ar": {"تم تسجيل الدخول. أغلق هذه النافذة وعد إلى ملاحظاتك.", "لم يكتمل تسجيل الدخول. أغلق هذه النافذة؛ ما كتبته ما زال موجودًا."},
 	"ja": {"ログインしました。このウィンドウを閉じて、フィードバックに戻ってください。", "ログインが完了しませんでした。このウィンドウを閉じてください。入力内容は残っています。"},
+	"fr": {"Vous êtes connecté. Fermez cette fenêtre et revenez à votre avis.", "La connexion n’a pas abouti. Fermez cette fenêtre ; votre texte est toujours là."},
 	"id": {"Anda sudah masuk. Tutup jendela ini dan kembali ke masukan Anda.", "Proses masuk belum selesai. Tutup jendela ini; tulisan Anda masih ada."},
 }
 
